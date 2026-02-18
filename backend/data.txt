@@ -1,0 +1,44 @@
+{
+  "success": true,
+  "message": "عملیات موفق",
+  "data": [
+    {
+      "key": "melted_gold",
+      "title_fa": "طلای آب‌شده",
+      "title_en": "Melted Gold",
+      "unit": "IRR",
+      "precision": 0,
+      "icon": "gold",
+      "buy": {
+        "source": "site1",
+        "value": 45944355,
+        "raw": 45944355,
+        "timestamp": "2026-01-02T22:52:05.585Z",
+        "updatedAt": 1767394325585,
+        "isAvailable": false,
+        "basePrice": 45944355,
+        "systemFee": 0.005,
+        "userFee": 0.005,
+        "vipDiscount": "0.0000",
+        "taxPercent": 0,
+        "taxAmount": 0,
+        "finalPrice": 46174077
+      },
+      "sell": {
+        "source": "site3",
+        "value": 52719456,
+        "raw": 52719456,
+        "timestamp": "2026-01-02T22:52:05.629Z",
+        "updatedAt": 1767394325629,
+        "isAvailable": false,
+        "basePrice": 52719456,
+        "systemFee": 0.005,
+        "userFee": 0.005,
+        "vipDiscount": "0.0000",
+        "taxPercent": 0,
+        "taxAmount": 0,
+        "finalPrice": 52983053
+      }
+    }
+  ]
+}

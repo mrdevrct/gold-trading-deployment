@@ -1,0 +1,14 @@
+node_modules
+npm-debug.log
+Dockerfile
+.dockerignore
+coverage
+logs
+__tests__
+.env
+.env.*
+*.log
+*.test.js
+*.spec.js
+*.swp
+*.tmp

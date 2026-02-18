@@ -1,0 +1,68 @@
+{
+  "name": "gold-trading-backend",
+  "version": "1.0.0",
+  "description": "Real-time gold and coin trading system backend with WebSocket support",
+  "main": "src/app.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "nodemon src/app.js 2>&1 | awk '$0 !~ /\\[nodemon\\]/ { print; fflush(); }'",
+    "dev:clean": "sh scripts/dev-clean.sh",
+    "test": "jest --coverage",
+    "test:regression": "jest --runInBand __tests__/services/websocket/orderStatusSocket.test.js __tests__/services/order/orderProcessor.failure.test.js __tests__/services/order/orderQueue.timeoutRetry.test.js __tests__/services/websocket/orderSocket.test.js",
+    "test:watch": "jest --watch",
+    "migrate": "node migrations/run.js",
+    "seed": "node seeds/run.js",
+    "clear:bans": "node scripts/clearBans.js",
+    "test:rapid-prices": "node scripts/rapidPriceUpdateTest.js",
+    "test:ws-ack-benchmark": "node scripts/wsAckBenchmark.js",
+    "test:e2e:nat-burst-auth": "node scripts/e2eNatBurstAuthTest.js",
+    "test:e2e:orders-burst": "node scripts/e2eOrderBurstTest.js",
+    "test:observability:gate": "node scripts/observabilityGate.js",
+    "test:soak:stability": "node scripts/soakStabilityTest.js",
+    "lint": "eslint src/**/*.js",
+    "lint:fix": "eslint src/**/*.js --fix"
+  },
+  "keywords": [
+    "gold",
+    "trading",
+    "websocket",
+    "real-time",
+    "nodejs",
+    "express",
+    "postgresql",
+    "redis"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-validator": "^7.0.1",
+    "helmet": "^7.1.0",
+    "ioredis": "^5.3.2",
+    "jsonwebtoken": "^9.0.2",
+    "node-gyp-build": "^4.8.4",
+    "pg": "^8.11.3",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.35.2",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^4.6.3",
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "baseline-browser-mapping": "^2.9.19",
+    "eslint": "^8.56.0",
+    "jest": "^29.7.0",
+    "nodemon": "^3.0.2",
+    "supertest": "^6.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

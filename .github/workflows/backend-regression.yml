@@ -1,0 +1,158 @@
+name: Backend Regression
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-regression.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-regression.yml"
+
+jobs:
+  regression-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run regression suite
+        run: npm run test:regression
+
+  e2e-live-regression:
+    runs-on: ubuntu-latest
+    needs: regression-tests
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start Redis and Postgres
+        working-directory: .
+        run: docker compose -f backend/docker-compose.yml up -d
+
+      - name: Wait for Redis/Postgres
+        run: |
+          for i in {1..40}; do
+            REDIS_OK=$(docker inspect -f '{{.State.Health.Status}}' gold-trading-redis 2>/dev/null || true)
+            PG_OK=$(docker inspect -f '{{.State.Health.Status}}' gold-trading-postgres 2>/dev/null || true)
+            if [ "$REDIS_OK" = "healthy" ] && [ "$PG_OK" = "healthy" ]; then
+              echo "Redis and Postgres are healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Services did not become healthy in time"
+          docker ps -a
+          exit 1
+
+      - name: Start backend (real app)
+        env:
+          PORT: "8090"
+          NODE_ENV: "development"
+          RATE_LIMIT_DEV_MULTIPLIER: "1"
+          RATE_LIMIT_MAX_LOGIN_ATTEMPTS: "40"
+          OTP_ALLOW_DEFAULT_CODE: "true"
+          OTP_DEFAULT_CODE: "111111"
+          OTP_SECURITY_ENABLED: "true"
+          SMS_ENABLED: "false"
+          HMAC_MASTER_KEY: "ci-hmac-master-key"
+          JWT_SECRET: "ci-jwt-secret"
+          DB_HOST: "127.0.0.1"
+          DB_PORT: "5433"
+          DB_NAME: "gold_trading"
+          DB_USER: "postgres"
+          DB_PASSWORD: "postgres"
+          REDIS_HOST: "127.0.0.1"
+          REDIS_PORT: "6380"
+          REQUIRE_REDIS: "true"
+        run: |
+          nohup npm start > /tmp/backend-e2e.log 2>&1 &
+          echo $! > /tmp/backend-e2e.pid
+
+      - name: Wait for backend health
+        run: |
+          for i in {1..60}; do
+            code=$(curl -s -o /tmp/health.json -w "%{http_code}" http://127.0.0.1:8090/api/health || true)
+            if [ "$code" = "200" ]; then
+              echo "Backend is healthy"
+              cat /tmp/health.json
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend did not become healthy in time"
+          tail -n 200 /tmp/backend-e2e.log || true
+          exit 1
+
+      - name: Run E2E NAT/Burst Auth
+        env:
+          BACKEND_BASE_URL: "http://127.0.0.1:8090/api"
+          E2E_REDIS_HOST: "127.0.0.1"
+          E2E_REDIS_PORT: "6380"
+          E2E_MAX_PROBE_REQUESTS: "80"
+        run: npm run test:e2e:nat-burst-auth
+
+      - name: Run E2E Orders Burst
+        env:
+          BACKEND_BASE_URL: "http://127.0.0.1:8090/api"
+          E2E_REDIS_HOST: "127.0.0.1"
+          E2E_REDIS_PORT: "6380"
+          E2E_ORDER_BURST_COUNT: "12"
+          E2E_OTP_CODE: "111111"
+        run: npm run test:e2e:orders-burst
+
+      - name: Observability Gate
+        env:
+          OBS_LOG_FILE: "/tmp/backend-e2e.log"
+          OBS_GATE_FAIL_ON_VIOLATION: "true"
+          OBS_GATE_HANDLE_UPDATE_AVG_MS: "800"
+          OBS_GATE_HANDLE_UPDATE_MAX_MS: "2000"
+          OBS_GATE_WS_DISCONNECTS: "5"
+          OBS_GATE_GET_PRICES_PER_MIN: "120"
+          OBS_GATE_BATCH_SIZE_MAX: "30"
+          OBS_GATE_STAGE_FETCH_STATE_MAX_MS: "120"
+          OBS_GATE_STAGE_CACHE_MAX_MS: "120"
+          OBS_GATE_STAGE_NOTIFY_QUEUE_MAX_MS: "120"
+          OBS_GATE_STAGE_EXTENSION_ACTIVITY_MAX_MS: "150"
+        run: npm run test:observability:gate
+
+      - name: Show backend log on failure
+        if: failure()
+        run: tail -n 300 /tmp/backend-e2e.log || true
+
+      - name: Stop backend and docker services
+        if: always()
+        working-directory: .
+        run: |
+          if [ -f /tmp/backend-e2e.pid ]; then
+            kill $(cat /tmp/backend-e2e.pid) || true
+          fi
+          docker compose -f backend/docker-compose.yml down -v || true

@@ -1,0 +1,11 @@
+{
+  "watch": ["src", "package.json"],
+  "ignore": ["node_modules", "logs", ".git", "Dockerfile", "README.md"],
+  "ext": "js,json",
+  "legacyWatch": true,
+  "env": {
+    "NODE_ENV": "development",
+    "APP_ENV": "local",
+    "REQUIRE_REDIS": "false"
+  }
+}
